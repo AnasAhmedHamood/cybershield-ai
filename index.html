@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Cache-Control" content="no-store" />
+    <title>CyberShield AI - Cybersecurity Investigation Assistant</title>
+    <script>
+      (() => {
+        const key = "cybershield_theme_preference";
+        const preference = localStorage.getItem(key) || "system";
+        const resolved = preference === "system" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : preference;
+        document.documentElement.dataset.themePreference = preference;
+        document.documentElement.dataset.theme = resolved;
+      })();
+    </script>
+    <link rel="stylesheet" href="styles.css?v=55" />
+    <script defer src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+    <script type="module">
+      import * as pdfjsLib from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.7.76/pdf.min.mjs";
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.7.76/pdf.worker.min.mjs";
+      window.pdfjsLib = pdfjsLib;
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.6/dist/docx-preview.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/cytoscape@3.29.2/dist/cytoscape.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+    <script defer src="app.js?v=52"></script>
+  </head>
+  <body>
+    <main class="app-frame">
+      <aside class="command-rail" aria-label="CyberShield navigation">
+        <div class="rail-brand">
+          <span class="rail-logo" aria-hidden="true">CS</span>
+          <div class="rail-brand-copy">
+            <strong>CyberShield AI</strong>
+            <span>Command Center</span>
+          </div>
+        </div>
+        <nav class="rail-nav" aria-label="Application pages">
+          <button class="tab-button active" type="button" data-page-target="workspace" title="Investigation Workspace">
+            <i data-lucide="folder-search"></i>
+            <span>Investigation Workspace</span>
+          </button>
+          <button class="tab-button" type="button" data-page-target="dashboard" title="SOC Dashboard">
+            <i data-lucide="layout-dashboard"></i>
+            <span>SOC Dashboard</span>
+          </button>
+          <button class="tab-button" type="button" data-page-target="workflow" title="AI Workflow">
+            <i data-lucide="workflow"></i>
+            <span>AI Workflow</span>
+          </button>
+          <button class="tab-button" type="button" data-page-target="knowledgeGraph" title="Threat Graph">
+            <i data-lucide="network"></i>
+            <span>Threat Graph</span>
+          </button>
+          <button class="tab-button" type="button" data-page-target="presentationDeck" title="Incident Report">
+            <i data-lucide="file-warning"></i>
+            <span>Incident Report</span>
+          </button>
+        </nav>
+        <div class="rail-divider"></div>
+        <div class="rail-status">
+          <span class="rail-kicker">Evidence scope</span>
+          <strong>Browser-first analysis</strong>
+          <p>Uploaded files stay local where possible. AI requests use selected evidence context.</p>
+        </div>
+      </aside>
+      <header class="app-header">
+        <div class="top-context">
+          <label class="mobile-nav-label" for="mobilePageSelect">
+            <i data-lucide="menu"></i>
+            <span>Page</span>
+            <select id="mobilePageSelect">
+              <option value="workspace">Workspace</option>
+              <option value="dashboard">SOC Dashboard</option>
+              <option value="workflow">AI Workflow</option>
+              <option value="knowledgeGraph">Threat Graph</option>
+              <option value="presentationDeck">Incident Report</option>
+            </select>
+          </label>
+          <div class="context-title">
+            <span>CyberShield Command Center</span>
+            <strong>Evidence-grounded SOC investigation</strong>
+          </div>
+          <span class="session-chip"><i data-lucide="shield-check"></i> Source-grounded</span>
+        </div>
+        <div class="header-actions">
+          <div class="theme-menu">
+            <button id="themeMenuButton" class="theme-menu-button" type="button" aria-haspopup="menu" aria-expanded="false">
+              <i id="themeMenuIcon" data-lucide="sun-medium"></i>
+              <span id="themeMenuLabel">Theme</span>
+              <i data-lucide="chevron-down"></i>
+            </button>
+            <select id="themeSelect" class="sr-only" aria-label="Theme">
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+              <option value="comfort">Eye Comfort</option>
+              <option value="system">System</option>
+            </select>
+            <div id="themeMenuPanel" class="theme-menu-panel" role="menu" hidden>
+              <button type="button" role="menuitemradio" data-theme-choice="light">
+                <i data-lucide="sun-medium"></i>
+                <span><strong>Light</strong><small>Bright professional interface</small></span>
+                <b class="theme-swatch light"></b>
+                <i class="theme-check" data-lucide="check"></i>
+              </button>
+              <button type="button" role="menuitemradio" data-theme-choice="dark">
+                <i data-lucide="moon"></i>
+                <span><strong>Dark</strong><small>Low-glare SOC environment</small></span>
+                <b class="theme-swatch dark"></b>
+                <i class="theme-check" data-lucide="check"></i>
+              </button>
+              <button type="button" role="menuitemradio" data-theme-choice="comfort">
+                <i data-lucide="leaf"></i>
+                <span><strong>Eye Comfort</strong><small>Warm reduced-blue-light palette</small></span>
+                <b class="theme-swatch comfort"></b>
+                <i class="theme-check" data-lucide="check"></i>
+              </button>
+              <button type="button" role="menuitemradio" data-theme-choice="system">
+                <i data-lucide="monitor"></i>
+                <span><strong>System</strong><small>Follow this device appearance</small></span>
+                <b class="theme-swatch system"></b>
+                <i class="theme-check" data-lucide="check"></i>
+              </button>
+            </div>
+          </div>
+          <button id="apiStatusButton" class="api-status-button" type="button" aria-expanded="false">
+            <span id="apiStatusDot" class="status-dot"></span>
+            <span id="apiStatusText">API Key Required</span>
+          </button>
+          <div id="apiKeyPanel" class="api-key-popover" hidden>
+            <p class="api-popover-title">Gemini API key</p>
+            <div id="apiConnectionStatus" class="api-connection-status">
+              <span id="apiConnectionDot" class="status-dot"></span>
+              <strong>API key required</strong>
+            </div>
+            <div id="apiConnectedActions" class="api-popover-actions connected-actions" hidden>
+              <button id="replaceKeyButton" class="small-button" type="button"><i data-lucide="key-round"></i>Replace Key</button>
+              <button id="removeKeyButton" class="small-button danger-soft-button" type="button"><i data-lucide="trash-2"></i>Remove Key</button>
+            </div>
+            <div id="apiReplaceForm" class="api-replace-form">
+              <label id="apiInputLabel" class="field-label" for="geminiApiKeyInput">Gemini API key</label>
+              <input id="geminiApiKeyInput" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="Paste Gemini API key" />
+              <div class="api-popover-actions">
+                <button id="saveKeyButton" class="small-button" type="button"><i data-lucide="key-round"></i>Save Key</button>
+                <button id="cancelReplaceKeyButton" class="small-button" type="button" hidden>Cancel</button>
+              </div>
+            </div>
+            <p id="apiKeyFeedback" class="api-feedback" aria-live="polite"></p>
+          </div>
+        </div>
+      </header>
+      <section id="fileProtocolWarning" class="file-warning" hidden>
+        This application should be opened using a local web server. Use Live Server or deploy it to Vercel for complete functionality.
+      </section>
+
+      <section id="workspacePage" class="page active-page">
+        <section class="workspace-layout" id="workspaceLayout">
+          <aside class="references-panel">
+            <div class="panel-title">
+              <h2>Security Evidence</h2>
+              <span id="activeCountBadge">0 documents ready</span>
+            </div>
+
+            <label class="upload-button" for="fileInput">
+              <input id="fileInput" type="file" multiple accept=".pdf,.docx,.txt,.log,.md,.csv,.json,.html,.htm" />
+              <i data-lucide="upload"></i>
+              Upload Evidence
+            </label>
+
+            <div class="evidence-controls" aria-label="Evidence controls">
+              <input id="evidenceSearchInput" type="search" placeholder="Search evidence" aria-label="Search evidence" />
+              <div class="evidence-command-row">
+                <details class="compact-menu">
+                  <summary><i data-lucide="sliders-horizontal"></i>Filters</summary>
+                  <div class="compact-menu-panel">
+                    <label class="input-label" for="evidenceCategoryFilter">Category</label>
+                    <select id="evidenceCategoryFilter" aria-label="Filter evidence by category">
+                      <option>All Categories</option>
+                    </select>
+                    <label class="input-label" for="evidenceStatusFilter">Status</label>
+                    <select id="evidenceStatusFilter" aria-label="Filter evidence by status">
+                      <option>All Statuses</option>
+                      <option>ready</option>
+                      <option>failed</option>
+                      <option>reading file</option>
+                      <option>extracting text</option>
+                      <option>creating searchable chunks</option>
+                    </select>
+                  </div>
+                </details>
+                <details class="compact-menu">
+                  <summary><i data-lucide="arrow-up-down"></i>Sort</summary>
+                  <div class="compact-menu-panel">
+                    <label class="input-label" for="evidenceSortSelect">Sort evidence</label>
+                    <select id="evidenceSortSelect" aria-label="Sort evidence">
+                      <option value="uploadTime">Upload time</option>
+                      <option value="name">Name</option>
+                      <option value="severity">Severity</option>
+                      <option value="type">File type</option>
+                    </select>
+                  </div>
+                </details>
+              </div>
+              <div class="evidence-control-row">
+                <button id="selectAllEvidenceButton" class="small-button" type="button">Select all</button>
+                <button id="clearEvidenceSelectionButton" class="small-button" type="button">Clear selection</button>
+              </div>
+            </div>
+
+            <div class="mini-actions">
+              <button id="clearSessionButton" class="plain-button danger" type="button"><i data-lucide="trash-2"></i>Clear</button>
+            </div>
+
+            <div id="documentList" class="reference-list" aria-live="polite"></div>
+          </aside>
+
+          <section class="preview-panel">
+            <div class="viewer-bar">
+              <div class="viewer-title">
+                <strong id="previewDocumentName">No document previewing</strong>
+                <span id="previewMeta">Upload a file to preview it</span>
+              </div>
+              <div class="viewer-controls" aria-label="Document viewer controls">
+                <button id="prevPageButton" class="small-button icon-only" type="button" title="Previous page" aria-label="Previous page"><i data-lucide="chevron-left"></i></button>
+                <label class="page-control" for="pageInput">
+                  <input id="pageInput" type="number" min="1" value="" aria-label="Current page" />
+                  <span id="pageIndicator">No document</span>
+                </label>
+                <button id="nextPageButton" class="small-button icon-only" type="button" title="Next page" aria-label="Next page"><i data-lucide="chevron-right"></i></button>
+                <button id="zoomOutButton" class="small-button icon-only" type="button" title="Zoom out" aria-label="Zoom out"><i data-lucide="minus"></i></button>
+                <span id="zoomIndicator">100%</span>
+                <button id="zoomInButton" class="small-button icon-only" type="button" title="Zoom in" aria-label="Zoom in"><i data-lucide="plus"></i></button>
+                <button id="fitWidthButton" class="small-button icon-only" type="button" title="Fit width" aria-label="Fit width"><i data-lucide="scan"></i></button>
+                <button id="resetZoomButton" class="small-button icon-only" type="button" title="Reset zoom" aria-label="Reset zoom"><i data-lucide="rotate-ccw"></i></button>
+                <button id="rotateButton" class="small-button icon-only" type="button" title="Rotate page" aria-label="Rotate page"><i data-lucide="rotate-cw"></i></button>
+                <input id="viewerSearchInput" class="viewer-search" type="search" placeholder="Search in document" aria-label="Search in document" />
+                <button id="downloadDocumentButton" class="small-button icon-only" type="button" title="Download original" aria-label="Download original document"><i data-lucide="download"></i></button>
+                <button id="fullscreenButton" class="small-button icon-only" type="button" title="Fullscreen" aria-label="Fullscreen viewer"><i data-lucide="maximize"></i></button>
+              </div>
+            </div>
+            <div class="investigation-scope-row" aria-label="Investigation scope">
+              <button id="askAboutFileButton" class="small-button" type="button"><i data-lucide="message-circle"></i>Investigate This File</button>
+              <button id="searchAllDocumentsButton" class="small-button" type="button"><i data-lucide="files"></i>Investigate All Evidence</button>
+            </div>
+            <div class="investigation-action-bar" aria-label="Investigation actions">
+              <button class="smart-action-button" type="button" data-investigation-action="summarize"><i data-lucide="file-text"></i>Summarize Evidence</button>
+              <button class="smart-action-button" type="button" data-investigation-action="iocs"><i data-lucide="scan-search"></i>Extract IOCs</button>
+              <button class="smart-action-button" type="button" data-investigation-action="timeline"><i data-lucide="calendar-clock"></i>Build Timeline</button>
+              <button class="smart-action-button" type="button" data-investigation-action="threats"><i data-lucide="shield-alert"></i>Identify Threats</button>
+              <button class="smart-action-button" type="button" data-investigation-action="related"><i data-lucide="git-compare-arrows"></i>Find Related Evidence</button>
+              <button class="smart-action-button" type="button" data-investigation-action="compare"><i data-lucide="columns-3"></i>Compare Documents</button>
+              <button class="smart-action-button" type="button" data-investigation-action="response"><i data-lucide="list-checks"></i>Generate Response Plan</button>
+            </div>
+            <article id="documentPreview" class="document-preview">
+              <div class="empty-preview">
+                <i data-lucide="file-search"></i>
+                <h2>Upload security evidence</h2>
+                <p>Preview evidence here, then investigate it with source-grounded answers, IOCs, timelines and citations.</p>
+              </div>
+            </article>
+          </section>
+
+          <aside class="chat-column">
+            <section class="answer-panel">
+              <div class="answer-header">
+                <div>
+                  <h2>CyberShield AI Copilot</h2>
+                  <p>Investigate uploaded evidence, correlate threats, extract indicators and generate source-grounded security findings.</p>
+                </div>
+                <div class="answer-header-actions">
+                  <details class="compact-menu copilot-options-menu">
+                    <summary aria-label="Copilot options" title="Copilot options"><i data-lucide="more-horizontal"></i><span class="sr-only">Copilot options</span></summary>
+                    <div class="compact-menu-panel">
+                      <button id="clearChatButton" class="small-button danger-soft-button" type="button"><i data-lucide="trash-2"></i>Clear Chat</button>
+                      <button id="exportButton" class="small-button" type="button"><i data-lucide="download"></i>Export Chat</button>
+                      <button id="resetCopilotViewButton" class="small-button" type="button"><i data-lucide="messages-square"></i>Conversation View</button>
+                    </div>
+                  </details>
+                </div>
+              </div>
+              <div class="smart-actions" aria-label="Document AI actions">
+                <button id="summarizeCurrentButton" class="smart-action-button" type="button"><i data-lucide="file-text"></i>Summarize</button>
+                <button id="improveCurrentButton" class="smart-action-button" type="button"><i data-lucide="radar"></i>Investigate</button>
+                <button id="risksCurrentButton" class="smart-action-button" type="button"><i data-lucide="shield-alert"></i>Find threats</button>
+                <button id="promptLibraryButton" class="smart-action-button" type="button"><i data-lucide="list-plus"></i>Prompts</button>
+              </div>
+              <div id="promptLibraryPanel" class="prompt-library-panel" hidden>
+                <div class="prompt-library-header">
+                  <strong>Suggested questions</strong>
+                  <button id="closePromptLibraryButton" class="tiny-button" type="button" aria-label="Close questions"><i data-lucide="x"></i></button>
+                </div>
+                <div id="promptLibraryList" class="prompt-library-list"></div>
+              </div>
+              <input id="copilotConversationTab" class="copilot-tab-input" type="radio" name="copilotTab" checked />
+              <input id="copilotInsightsTab" class="copilot-tab-input" type="radio" name="copilotTab" />
+              <div class="copilot-tabs" role="tablist" aria-label="Copilot content">
+                <label for="copilotConversationTab" role="tab">Conversation</label>
+                <label for="copilotInsightsTab" role="tab">Insights</label>
+              </div>
+              <div class="copilot-main">
+                <div id="chatLog" class="chat-log" aria-live="polite"></div>
+                <section id="analysisSummaryPanel" class="analysis-summary-panel" aria-live="polite"></section>
+              </div>
+              <form id="questionForm" class="question-form">
+                <div class="copilot-context-bar">
+                  <label class="search-scope-control" for="searchScopeSelect">
+                    <span><i data-lucide="layers-3"></i>Evidence scope</span>
+                    <select id="searchScopeSelect">
+                      <option value="all">All Ready Evidence</option>
+                      <option value="current">Current Preview Evidence</option>
+                      <option value="selected">Choose Evidence</option>
+                    </select>
+                  </label>
+                  <label class="search-scope-control" for="investigationModeSelect">
+                    <span><i data-lucide="radar"></i>Investigation mode</span>
+                    <select id="investigationModeSelect"></select>
+                  </label>
+                </div>
+                <div id="selectedSearchDocumentsPanel" class="selected-documents-panel" hidden>
+                  <div class="selected-documents-panel-head">
+                    <strong>Choose evidence</strong>
+                    <button id="closeEvidencePickerButton" class="tiny-button" type="button" aria-label="Close evidence picker"><i data-lucide="x"></i></button>
+                  </div>
+                  <input id="evidencePickerSearchInput" class="evidence-picker-search" type="search" placeholder="Search evidence" autocomplete="off" />
+                  <div id="selectedSearchDocumentsList" class="selected-documents-list"></div>
+                  <div class="selected-documents-panel-actions">
+                    <button id="cancelEvidencePickerButton" class="small-button" type="button">Cancel</button>
+                    <button id="applyEvidencePickerButton" class="small-button primary-action" type="button">Apply</button>
+                  </div>
+                </div>
+                <div class="question-input-wrap">
+                  <div id="questionHighlightLayer" class="question-highlight-layer" aria-hidden="true"></div>
+                  <textarea id="questionInput" rows="4" placeholder="Query all uploaded security evidence..."></textarea>
+                </div>
+                <div id="fileNameSuggestions" class="file-name-suggestions" hidden></div>
+                <div class="question-actions">
+                  <span id="searchScopeHint" class="search-scope-hint">Search scope: All ready documents</span>
+                  <label class="check-row compact-check">
+                    <input id="strictCitations" type="checkbox" checked />
+                    <span>Citations</span>
+                  </label>
+                  <button id="stopGenerationButton" class="small-button danger-soft-button" type="button" hidden><i data-lucide="square"></i>Stop</button>
+                  <button id="askButton" class="send-button" type="submit"><i data-lucide="send"></i></button>
+                </div>
+              </form>
+            </section>
+          </aside>
+        </section>
+      </section>
+
+      <section id="dashboardPage" class="page dashboard-page">
+        <header class="simple-hero">
+          <div>
+            <p class="eyebrow">SOC Dashboard</p>
+            <h2>Measure the current investigation from uploaded security evidence only.</h2>
+          </div>
+          <button id="dashboardExportButton" class="secondary-button" type="button"><i data-lucide="download"></i>Export Investigation Notes</button>
+        </header>
+
+        <section class="notice" role="note">
+          <i data-lucide="shield-alert"></i>
+          <p>CyberShield AI is a document-based investigation and decision-support tool. It is not a live SIEM, antivirus product or autonomous response platform. AI findings and recommended actions must be verified by a qualified cybersecurity analyst.</p>
+        </section>
+
+        <section class="dashboard" aria-label="SOC dashboard">
+          <article class="metric-card">
+            <span>Total evidence files</span>
+            <strong id="totalDocsMetric">0</strong>
+          </article>
+          <article class="metric-card">
+            <span>Ready for search</span>
+            <strong id="activeDocsMetric">0</strong>
+          </article>
+          <article class="metric-card">
+            <span>Questions investigated</span>
+            <strong id="questionsMetric">0</strong>
+          </article>
+          <article class="metric-card">
+            <span>Workflow requests processed</span>
+            <strong id="workflowMetric">0</strong>
+          </article>
+          <article class="metric-card">
+            <span>Threat graphs generated</span>
+            <strong id="graphMetric">0</strong>
+          </article>
+          <article class="metric-card">
+            <span>Total graph nodes</span>
+            <strong id="graphNodesMetric">0</strong>
+          </article>
+          <article class="metric-card">
+            <span>Total graph relationships</span>
+            <strong id="graphEdgesMetric">0</strong>
+          </article>
+          <article class="metric-card">
+            <span>Reports generated</span>
+            <strong id="deckMetric">0</strong>
+          </article>
+          <article class="metric-card">
+            <span>Report sections generated</span>
+            <strong id="slidesMetric">0</strong>
+          </article>
+          <article class="metric-card">
+            <span>Total extracted IOCs</span>
+            <strong id="iocMetric">0</strong>
+          </article>
+          <article class="metric-card">
+            <span>Unique IPs</span>
+            <strong id="ipMetric">0</strong>
+          </article>
+          <article class="metric-card">
+            <span>Unique domains</span>
+            <strong id="domainMetric">0</strong>
+          </article>
+          <article class="metric-card">
+            <span>CVEs detected</span>
+            <strong id="cveMetric">0</strong>
+          </article>
+        </section>
+
+        <section class="dashboard-details" aria-label="SOC workspace summary">
+          <div class="detail-block">
+            <span>Answer scope</span>
+            <strong>Uploaded security evidence only</strong>
+          </div>
+          <div class="detail-block">
+            <span>Recently analyzed evidence</span>
+            <p id="recentDocsList" class="helper-text">No documents analyzed yet.</p>
+          </div>
+          <div class="detail-block">
+            <span>Last graph generation</span>
+            <p id="lastGraphMetric" class="helper-text">No graph generated yet.</p>
+          </div>
+          <div class="detail-block">
+            <span>Last report generation</span>
+            <p id="lastDeckMetric" class="helper-text">No report generated yet.</p>
+          </div>
+        </section>
+
+        <section id="dashboardVisuals" class="dashboard-visuals" aria-label="Investigation visualizations"></section>
+
+        <section class="dashboard-tools">
+          <div class="shortcut-row" aria-label="Dashboard shortcuts">
+            <button class="secondary-button" type="button" data-page-target="workflow"><i data-lucide="workflow"></i>Open AI Workflow</button>
+            <button id="dashboardGraphButton" class="secondary-button" type="button"><i data-lucide="network"></i>Generate Threat Graph</button>
+            <button id="dashboardDeckButton" class="secondary-button" type="button"><i data-lucide="presentation"></i>Create Incident Report</button>
+          </div>
+          <div class="panel">
+            <div class="panel-heading">
+              <h2>Privacy</h2>
+            </div>
+            <p class="helper-text">Files are processed in the browser where possible. The application does not store files in an external database. Relevant selected evidence may be sent to Gemini when you ask a question. The Gemini key remains in the browser session.</p>
+          </div>
+        </section>
+      </section>
+
+      <section id="workflowPage" class="page dashboard-page">
+        <header class="simple-hero">
+          <div>
+            <p class="eyebrow">AI Workflow</p>
+            <h2>Review how CyberShield AI processes and validates each investigation request.</h2>
+          </div>
+          <div class="hero-actions">
+            <button id="clearWorkflowHistoryButton" class="secondary-button" type="button"><i data-lucide="trash-2"></i>Clear Workflow History</button>
+            <button id="exportWorkflowLogButton" class="secondary-button" type="button"><i data-lucide="download"></i>Export Workflow JSON</button>
+          </div>
+        </header>
+
+        <section class="workflow-dashboard">
+          <article class="workflow-request-card">
+            <div class="panel-heading">
+              <h2>Current Request</h2>
+              <span id="workflowStatusPill" class="status-pill waiting">Waiting</span>
+            </div>
+            <dl class="request-grid">
+              <div><dt>Request ID</dt><dd id="workflowRequestId">No request yet</dd></div>
+              <div><dt>Analyst Question</dt><dd id="workflowQuestion">No workflow requests have been processed yet.</dd></div>
+              <div><dt>Investigation Intent</dt><dd id="workflowIntent">Waiting</dd></div>
+              <div><dt>Evidence Scope</dt><dd id="workflowSearchScope">All ready evidence</dd></div>
+              <div><dt>Target Evidence</dt><dd id="workflowTargetDocument">None detected</dd></div>
+              <div><dt>Documents Searched</dt><dd id="workflowDocsSearched">0</dd></div>
+              <div><dt>Chunks Reviewed</dt><dd id="workflowSectionsChecked">0</dd></div>
+              <div><dt>Evidence Passages</dt><dd id="workflowEvidenceSelected">0 passages</dd></div>
+              <div><dt>Gemini Model</dt><dd id="workflowModel">Not used yet</dd></div>
+              <div><dt>Citation Validation</dt><dd id="workflowCitationValidation">Not run yet</dd></div>
+              <div><dt>Total Processing Time</dt><dd id="workflowDuration">0 ms</dd></div>
+              <div><dt>IOCs Extracted</dt><dd id="workflowIocsExtracted">0</dd></div>
+              <div><dt>Related Entities</dt><dd id="workflowRelatedEntities">0</dd></div>
+              <div><dt>Severity</dt><dd id="workflowSeverity">Informational</dd></div>
+              <div><dt>Confidence</dt><dd id="workflowConfidence">Low</dd></div>
+            </dl>
+          </article>
+
+          <article class="workflow-stage-card">
+            <div class="panel-heading">
+              <h2>Processing Stages</h2>
+              <strong id="workflowSummary">Ready</strong>
+            </div>
+            <ol id="workflowList" class="workflow-list large"></ol>
+          </article>
+        </section>
+
+        <section class="panel workflow-history-panel">
+          <div class="panel-heading">
+            <h2>Recent Requests</h2>
+            <span id="workflowHistoryCount" class="helper-text">0 requests</span>
+          </div>
+          <div id="workflowHistoryList" class="workflow-history-list">
+            <div class="empty-card">No workflow requests have been processed yet.</div>
+          </div>
+          <div id="workflowDetailPanel" class="workflow-detail-panel" hidden></div>
+        </section>
+      </section>
+
+      <section id="knowledgeGraphPage" class="page dashboard-page">
+        <header class="simple-hero">
+          <div>
+            <p class="eyebrow">Threat Map</p>
+            <h2>Explore the investigation as a clear hierarchy of evidence, assets, indicators and security findings.</h2>
+          </div>
+        </header>
+
+        <section class="graph-help-card">
+          <div>
+            <h3>What is a Threat Graph?</h3>
+            <p>A Threat Graph connects indicators, assets, users, vulnerabilities, processes and evidence files. Nodes represent extracted security entities; relationships show where they were observed, shared or correlated. Select an item to inspect source evidence.</p>
+          </div>
+          <button id="graphExampleButton" class="small-button" type="button"><i data-lucide="sparkles"></i>Show Example</button>
+          <div id="graphExamplePanel" class="graph-example-panel" hidden>
+            <strong>Example only - not generated from uploaded documents.</strong>
+            <div><span>Incident</span><b>Observed In</b><span>Firewall Log</span></div>
+            <div><span>Suspicious Domain</span><b>Connected To</b><span>External IP</span></div>
+          </div>
+        </section>
+
+        <section class="graph-workspace">
+          <aside class="graph-controls panel">
+            <div class="panel-heading">
+              <h2>Graph Setup</h2>
+            </div>
+            <section class="graph-setup-section">
+              <h3>Map Source</h3>
+              <label class="input-label with-help" for="graphScopeSelect">
+                Build Map From
+                <button class="help-icon" type="button" title="Choose which uploaded security evidence should be analyzed to build the graph." aria-label="Help for Build Graph From">?</button>
+              </label>
+              <select id="graphScopeSelect">
+                <option>All Ready Documents</option>
+                <option>Current Preview Document</option>
+                <option>Choose Specific Documents</option>
+                <option>Document Category</option>
+                <option>Latest Edited Versions</option>
+              </select>
+              <p id="graphScopeHelp" class="control-help">Analyze every successfully processed evidence file.</p>
+
+              <div id="graphCategoryBlock" hidden>
+                <label class="input-label" for="graphCategorySelect">Document Category</label>
+                <select id="graphCategorySelect"></select>
+                <p class="control-help">Only categories with ready documents can be selected.</p>
+              </div>
+            </section>
+
+            <section id="graphDocumentSelectionBlock" class="graph-setup-section">
+              <h3>Document Selection</h3>
+              <div class="document-selector" id="graphDocumentSelector">
+                <button id="graphDocumentSelectorButton" class="document-selector-button" type="button" aria-haspopup="listbox" aria-expanded="false">
+                  <span id="graphSelectedCount">0 documents selected</span>
+                  <i data-lucide="chevron-down"></i>
+                </button>
+                <div id="graphDocumentDropdown" class="document-selector-menu" hidden>
+                  <div class="selector-menu-header">
+                    <input id="graphDocumentSearchInput" type="search" placeholder="Search documents..." aria-label="Search documents for graph" />
+                    <button id="closeGraphDocumentSelector" class="tiny-button" type="button" aria-label="Close document selector"><i data-lucide="x"></i></button>
+                  </div>
+                  <div class="selector-actions">
+                    <button id="selectAllGraphDocuments" class="small-button" type="button">Select All</button>
+                    <button id="clearGraphDocuments" class="small-button" type="button">Clear</button>
+                  </div>
+                  <div id="graphDocumentOptions" class="document-options" role="listbox" aria-multiselectable="true"></div>
+                </div>
+              </div>
+              <div id="graphSelectedChips" class="selected-document-chips" aria-live="polite"></div>
+              <p id="graphSelectionMessage" class="control-help">Choose at least one ready document.</p>
+              <span id="graphSelectionAnnouncement" class="sr-only" aria-live="polite"></span>
+            </section>
+
+            <details id="graphFiltersDisclosure" class="graph-setup-section graph-filters-disclosure" open>
+              <summary>Graph Filters</summary>
+              <div class="filter-grid">
+                <label id="graphSearchFilterGroup">
+                  <span class="input-label">Search Nodes</span>
+                  <input id="graphSearchInput" type="search" placeholder="Search graph nodes" />
+                </label>
+                <label id="graphNodeTypeFilterGroup">
+                  <span class="input-label with-help">
+                    Node Type
+                    <button class="help-icon" type="button" title="Groups graph items into security categories such as indicators, assets, vulnerabilities and MITRE techniques." aria-label="Help for Node Type">?</button>
+                  </span>
+                  <select id="graphNodeTypeFilter"><option>All Node Types</option></select>
+                </label>
+                <label id="graphDocumentFilterGroup">
+                  <span class="input-label">Source Document</span>
+                  <select id="graphDocumentFilter"><option>All Documents</option></select>
+                </label>
+                <label id="graphRelationshipFilterGroup">
+                  <span class="input-label with-help">
+                    Relationship Type
+                    <button class="help-icon" type="button" title="Filters lines by how two security entities are connected, such as Observed In or Connected To." aria-label="Help for Relationship Type">?</button>
+                  </span>
+                  <select id="graphRelationshipFilter"><option>All Relationships</option></select>
+                </label>
+                <label id="graphConfidenceFilterGroup">
+                  <span class="input-label with-help">
+                    Minimum Confidence
+                    <button class="help-icon" type="button" title="Controls how certain the AI must be before displaying a node or relationship. Higher values create a smaller, more reliable graph." aria-label="Help for Minimum Confidence">?</button>
+                  </span>
+                  <input id="graphConfidenceInput" type="range" min="0" max="100" value="60" />
+                  <span id="graphConfidenceValue" class="control-help">60%</span>
+                </label>
+              </div>
+            </details>
+
+            <section class="graph-setup-section">
+              <h3>Graph Options</h3>
+              <label class="check-row with-help">
+                <input id="hideIsolatedNodes" type="checkbox" />
+                <span>Hide isolated nodes</span>
+                <button class="help-icon" type="button" title="Hides graph items that have no visible relationship lines after filtering." aria-label="Help for Hide Isolated Nodes">?</button>
+              </label>
+              <label class="check-row"><input id="toggleGraphLabels" type="checkbox" checked /> <span>Show labels</span></label>
+              <div class="tool-grid graph-tool-grid">
+                <button id="graphZoomInButton" class="small-button" type="button"><i data-lucide="plus"></i>Zoom In</button>
+                <button id="graphZoomOutButton" class="small-button" type="button"><i data-lucide="minus"></i>Zoom Out</button>
+                <button id="graphFitButton" class="small-button" type="button"><i data-lucide="scan"></i>Fit Graph</button>
+                <button id="graphResetButton" class="small-button" type="button"><i data-lucide="rotate-ccw"></i>Reset</button>
+                <button id="graphFullscreenButton" class="small-button" type="button"><i data-lucide="maximize"></i>Fullscreen</button>
+              <button id="graphExportButton" class="small-button" type="button"><i data-lucide="download"></i>Export JSON</button>
+              <button id="graphExportPngButton" class="small-button" type="button"><i data-lucide="image"></i>PNG</button>
+              <button id="graphExportSvgButton" class="small-button" type="button"><i data-lucide="file-code"></i>SVG</button>
+              <button id="graphExportNodesCsvButton" class="small-button" type="button"><i data-lucide="table"></i>Nodes CSV</button>
+              <button id="graphExportEdgesCsvButton" class="small-button" type="button"><i data-lucide="table-2"></i>Relationships CSV</button>
+              </div>
+            </section>
+
+            <div class="graph-setup-section generate-section">
+              <h3>Generate Actions</h3>
+              <p id="graphReadySummary" class="control-help">Ready to analyze 0 documents.</p>
+              <button id="generateGraphButton" class="secondary-button full-button" type="button"><i data-lucide="network"></i>Generate Threat Map</button>
+              <div class="secondary-action-row">
+                <button id="regenerateGraphButton" class="small-button" type="button"><i data-lucide="refresh-cw"></i>Regenerate</button>
+                <button id="clearGraphButton" class="small-button danger-soft-button" type="button"><i data-lucide="trash-2"></i>Clear Graph</button>
+              </div>
+            </div>
+            <p id="graphStatus" class="helper-text">Upload and process security evidence before generating a graph.</p>
+          </aside>
+
+          <section class="graph-main">
+            <div id="knowledgeGraphCanvas" class="graph-canvas">
+              <div class="empty-card">Upload and process security evidence before generating a graph.</div>
+            </div>
+          </section>
+
+          <aside class="graph-details panel">
+            <div class="panel-heading">
+              <h2>Details</h2>
+            </div>
+            <div id="graphDetailsPanel" class="graph-details-body">
+              <p class="helper-text">Select a node or relationship to inspect its evidence.</p>
+            </div>
+          </aside>
+        </section>
+      </section>
+
+      <section id="presentationDeckPage" class="page dashboard-page">
+        <header class="simple-hero">
+          <div>
+            <p class="eyebrow">Incident Report Builder</p>
+            <h2>Create an Incident Report</h2>
+            <p class="hero-subtitle">Turn selected evidence into a clear, source-grounded security report.</p>
+          </div>
+        </header>
+
+        <nav class="report-stepper" aria-label="Report workflow">
+          <span class="active"><b>1</b>Setup</span>
+          <span><b>2</b>Review</span>
+          <span><b>3</b>Export</span>
+        </nav>
+
+        <section class="deck-workspace">
+          <aside class="deck-setup panel">
+            <div class="panel-heading">
+              <h2>Report Setup</h2>
+            </div>
+            <label class="input-label" for="presentationTitleInput">Report Title</label>
+            <input id="presentationTitleInput" type="text" value="CyberShield AI Incident Report" />
+
+            <label class="input-label" for="presentationTypeSelect">Report Type</label>
+            <select id="presentationTypeSelect">
+              <option>Executive Incident Brief</option>
+              <option>Technical Investigation Report</option>
+              <option>SOC Shift Handover</option>
+              <option>Threat Intelligence Summary</option>
+              <option>Vulnerability Remediation Report</option>
+            </select>
+
+            <label class="input-label" for="presentationAudienceSelect">Audience</label>
+            <select id="presentationAudienceSelect">
+              <option>SOC Team</option>
+              <option>Incident Response Team</option>
+              <option>Security Management</option>
+              <option>Executive Management</option>
+              <option>Client</option>
+            </select>
+
+            <label class="input-label" for="presentationScopeSelect">Document Scope</label>
+            <select id="presentationScopeSelect">
+              <option>Current Document</option>
+              <option>Selected Documents</option>
+              <option>All Ready Documents</option>
+            </select>
+
+            <label class="input-label" for="presentationSlideCountSelect">Number of Slides</label>
+            <select id="presentationSlideCountSelect">
+              <option>5</option>
+              <option selected>7</option>
+              <option>10</option>
+              <option>12</option>
+              <option>Custom</option>
+            </select>
+            <input id="customSlideCountInput" type="number" min="3" max="20" value="7" hidden />
+
+            <label class="input-label" for="presentationToneSelect">Tone</label>
+            <select id="presentationToneSelect">
+              <option>Executive</option>
+              <option selected>Professional</option>
+              <option>Technical</option>
+              <option>Concise</option>
+              <option>Detailed</option>
+              <option>Executive Friendly</option>
+            </select>
+
+            <div class="option-grid">
+              <label class="check-row"><input id="deckCitationsOption" type="checkbox" checked /> <span>Citations</span></label>
+              <label class="check-row"><input id="deckNotesOption" type="checkbox" checked /> <span>Speaker Notes</span></label>
+              <label class="check-row"><input id="deckRecommendationsOption" type="checkbox" checked /> <span>Recommendations</span></label>
+              <label class="check-row"><input id="deckActionPlanOption" type="checkbox" checked /> <span>Action Plan</span></label>
+              <label class="check-row"><input id="deckGraphSlideOption" type="checkbox" /> <span>Threat Graph Section</span></label>
+              <label class="check-row"><input id="deckQuestionsOption" type="checkbox" checked /> <span>Questions Slide</span></label>
+            </div>
+
+            <label class="input-label" for="deckThemeSelect">Theme</label>
+            <select id="deckThemeSelect">
+              <option>CyberShield Blue</option>
+              <option>SOC Dark</option>
+              <option>Threat Intel Teal</option>
+              <option>Executive Slate</option>
+              <option>Eye Comfort</option>
+            </select>
+
+            <label class="input-label" for="deckAccentInput">Accent Color</label>
+            <input id="deckAccentInput" type="color" value="#0284c7" />
+
+            <label class="input-label" for="deckCompanyInput">Company Name</label>
+            <input id="deckCompanyInput" type="text" value="CyberShield AI" />
+
+            <label class="input-label" for="deckLogoInput">Logo Text</label>
+            <input id="deckLogoInput" type="text" value="CS" />
+
+            <label class="input-label" for="deckFooterInput">Footer Text</label>
+            <input id="deckFooterInput" type="text" value="Evidence-grounded cybersecurity investigation" />
+
+            <button id="generateDeckButton" class="secondary-button full-button" type="button"><i data-lucide="sparkles"></i>Generate Report</button>
+            <p id="deckStatus" class="helper-text">Upload security evidence and configure your report.</p>
+          </aside>
+
+          <section class="deck-preview-panel">
+            <div class="deck-toolbar">
+              <button id="prevSlideButton" class="small-button" type="button"><i data-lucide="chevron-left"></i>Previous Slide</button>
+              <span id="slideCounter">No slides</span>
+              <button id="nextSlideButton" class="small-button" type="button">Next Slide<i data-lucide="chevron-right"></i></button>
+              <button id="deckFullscreenButton" class="small-button" type="button"><i data-lucide="maximize"></i>Fullscreen</button>
+              <button id="deckZoomOutButton" class="small-button" type="button"><i data-lucide="minus"></i></button>
+              <button id="deckZoomInButton" class="small-button" type="button"><i data-lucide="plus"></i></button>
+            </div>
+            <div id="slidePreview" class="slide-preview">
+              <div class="empty-card">Upload security evidence and configure your incident report.</div>
+            </div>
+            <div class="deck-export-row">
+              <button id="exportDeckHtmlButton" class="small-button" type="button"><i data-lucide="file-code"></i>Export HTML</button>
+              <button id="downloadPptxButton" class="small-button" type="button"><i data-lucide="presentation"></i>Download PowerPoint</button>
+              <button id="printDeckButton" class="small-button" type="button"><i data-lucide="printer"></i>Print / Save as PDF</button>
+              <button id="exportDeckJsonButton" class="small-button" type="button"><i data-lucide="download"></i>Export Deck JSON</button>
+            </div>
+          </section>
+
+          <aside class="deck-editor panel">
+            <div class="panel-heading">
+              <h2>Section Editor</h2>
+            </div>
+            <label class="input-label" for="slideTitleInput">Slide Title</label>
+            <input id="slideTitleInput" type="text" />
+
+            <label class="input-label" for="slideSubtitleInput">Subtitle</label>
+            <input id="slideSubtitleInput" type="text" />
+
+            <label class="input-label" for="slideBulletsInput">Bullet Points</label>
+            <textarea id="slideBulletsInput" rows="7" placeholder="One bullet per line"></textarea>
+
+            <label class="input-label" for="slideNotesInput">Speaker Notes</label>
+            <textarea id="slideNotesInput" rows="5"></textarea>
+
+            <div class="tool-grid">
+              <button id="saveSlideEditsButton" class="small-button" type="button"><i data-lucide="save"></i>Edit Slide</button>
+              <button id="addSlideButton" class="small-button" type="button"><i data-lucide="plus"></i>Add Slide</button>
+              <button id="duplicateSlideButton" class="small-button" type="button"><i data-lucide="copy"></i>Duplicate</button>
+              <button id="deleteSlideButton" class="small-button" type="button"><i data-lucide="trash-2"></i>Delete</button>
+              <button id="moveSlideUpButton" class="small-button" type="button"><i data-lucide="arrow-up"></i>Move Up</button>
+              <button id="moveSlideDownButton" class="small-button" type="button"><i data-lucide="arrow-down"></i>Move Down</button>
+              <button id="regenerateSlideButton" class="small-button" type="button"><i data-lucide="refresh-cw"></i>Regenerate Slide</button>
+              <button id="shortenSlideButton" class="small-button" type="button"><i data-lucide="minimize-2"></i>Shorten</button>
+              <button id="expandNotesButton" class="small-button" type="button"><i data-lucide="file-text"></i>Expand Notes</button>
+              <button id="addRecommendationsSlideButton" class="small-button" type="button"><i data-lucide="lightbulb"></i>Add Recommendations</button>
+              <button id="addActionItemsSlideButton" class="small-button" type="button"><i data-lucide="list-checks"></i>Add Action Items</button>
+              <button id="addGraphSlideButton" class="small-button" type="button"><i data-lucide="network"></i>Add Graph Slide</button>
+            </div>
+          </aside>
+        </section>
+      </section>
+    </main>
+    <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+    <aside id="referenceDrawer" class="reference-drawer" aria-hidden="true" aria-live="polite"></aside>
+    <aside id="retrievalDebugPanel" class="retrieval-debug" hidden aria-live="polite"></aside>
+  </body>
+</html>
